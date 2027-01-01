@@ -233,6 +233,9 @@ Comprehensive academic and engineering documentation files are located in [`docu
 - **DLMS/COSEM Smart Grid Compliance:** Integrating standard utility telemetry protocols for smart demand-response automation.
 
 ---
+## Links
+- **Google drive :- (https://drive.google.com/drive/folders/1Ngj9xhnRgKTyY_HUA_yCqbbd-S4jJ-0C?usp=sharing)**
+- **web :- (timeofuseapp.vercel.app)**
 
 ## License
 
