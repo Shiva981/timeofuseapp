@@ -11,7 +11,7 @@ IF NOT EXIST ".venv\Scripts\python.exe" (
     echo [*] Setting up Python virtual environment...
     python -m venv .venv
     call .venv\Scripts\activate.bat
-    python -m pip install -r backend\requirements.txt
+    python -m pip install -r requirements.txt
 ) ELSE (
     call .venv\Scripts\activate.bat
 )
