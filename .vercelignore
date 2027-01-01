@@ -1,0 +1,18 @@
+# Local dev, firmware, docs, and SQLite data are not needed in Vercel deployment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+timeofuse/
+documentation/
+backend/backups/
+backend/meter_data.db*
+*.db
+*.db-shm
+*.db-wal
+*.env
+.env*
+run_meter_system.bat
+SESSION_RESUME.md

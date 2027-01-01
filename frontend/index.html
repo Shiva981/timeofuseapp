@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time-of-Use Smart Energy Meter</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- Chart.js for Historical Trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Top Navigation & System Status -->
+    <header class="navbar">
+        <div class="brand">
+            <span class="logo-icon">⚡</span>
+            <h1>Smart Energy Meter <span class="badge-subtitle">Time-of-Use (TOU)</span></h1>
+        </div>
+        <div class="system-status-bar">
+            <div class="status-item" id="status-connection">
+                <span class="status-dot disconnected"></span>
+                <span id="conn-text">ESP32: Disconnected</span>
+            </div>
+            <div class="status-item" id="status-rtc">
+                <span class="icon">🕒</span>
+                <span id="rtc-time-display">RTC: --:--:--</span>
+            </div>
+            <div class="status-item">
+                <span class="icon">🔌</span>
+                <span id="port-text">Port: COM --</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- ================= SECTION 1: REAL METER — ESP32 ================= -->
+        <section class="meter-section" id="real-meter-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <span class="status-indicator live"></span>
+                    <h2>REAL METER — ESP32 (ACTUAL HARDWARE)</h2>
+                </div>
+                <div class="section-meta">
+                    <span class="badge" id="tariff-badge">TARIFF: --</span>
+                    <span class="badge rate-badge" id="rate-badge">RATE: ₹--/kWh</span>
+                </div>
+            </div>
+
+            <!-- Primary Metrics Cards -->
+            <div class="grid grid-cards">
+                <div class="card metric-card">
+                    <div class="card-label">RMS Voltage</div>
+                    <div class="card-value"><span id="val-voltage">0.0</span> <span class="card-unit">V</span></div>
+                    <div class="card-footer">ZMPT101B Sensor</div>
+                </div>
+
+                <div class="card metric-card">
+                    <div class="card-label">RMS Current</div>
+                    <div class="card-value"><span id="val-current">0.00</span> <span class="card-unit">A</span></div>
+                    <div class="card-footer">ACS712 Sensor</div>
+                </div>
+
+                <div class="card metric-card">
+                    <div class="card-label">Real Power</div>
+                    <div class="card-value"><span id="val-power">0.0</span> <span class="card-unit">W</span></div>
+                    <div class="card-footer">Synchronized v(t) &times; i(t)</div>
+                </div>
+
+                <div class="card metric-card highlight-energy">
+                    <div class="card-label">Cumulative Energy</div>
+                    <div class="card-value"><span id="val-energy">0.0000</span> <span class="card-unit">kWh</span></div>
+                    <div class="card-footer">3-Tier Accumulated</div>
+                </div>
+
+                <div class="card metric-card highlight-bill">
+                    <div class="card-label">Estimated Total Bill</div>
+                    <div class="card-value">₹<span id="val-bill">0.00</span></div>
+                    <div class="card-footer">ToU Calculated Cost</div>
+                </div>
+
+                <div class="card metric-card tariff-period-card">
+                    <div class="card-label">Active Tariff Period</div>
+                    <div class="card-value">
+                        <span id="val-tariff-code" class="tariff-code-badge op">OP</span>
+                    </div>
+                    <div class="card-footer" id="val-tariff-desc">Off-Peak (₹4/kWh)</div>
+                </div>
+            </div>
+
+            <!-- ToU Breakdown Cards -->
+            <div class="grid grid-tou">
+                <div class="card tou-card offpeak">
+                    <div class="tou-header">Off-Peak Period (₹4/kWh)</div>
+                    <div class="tou-times">00:00–06:00 & 22:00–24:00</div>
+                    <div class="tou-val"><span id="val-energy-offpeak">0.0000</span> kWh</div>
+                    <div class="tou-cost">₹<span id="val-cost-offpeak">0.00</span></div>
+                </div>
+
+                <div class="card tou-card normal">
+                    <div class="tou-header">Normal Period (₹6/kWh)</div>
+                    <div class="tou-times">06:00–18:00</div>
+                    <div class="tou-val"><span id="val-energy-normal">0.0000</span> kWh</div>
+                    <div class="tou-cost">₹<span id="val-cost-normal">0.00</span></div>
+                </div>
+
+                <div class="card tou-card peak">
+                    <div class="tou-header">Peak Period (₹9/kWh)</div>
+                    <div class="tou-times">18:00–22:00</div>
+                    <div class="tou-val"><span id="val-energy-peak">0.0000</span> kWh</div>
+                    <div class="tou-cost">₹<span id="val-cost-peak">0.00</span></div>
+                </div>
+            </div>
+
+            <!-- Historical Analytics Charts -->
+            <div class="analytics-row">
+                <div class="card chart-card">
+                    <div class="chart-header">
+                        <h3>Power, Voltage & Current Trends</h3>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-power"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card">
+                    <div class="chart-header">
+                        <h3>Accumulated Energy & Billing Trends</h3>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-energy"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent SQLite Records Table -->
+            <div class="card table-card">
+                <div class="table-header">
+                    <div>
+                        <h3>Recent Database Records (SQLite)</h3>
+                        <span class="table-meta" id="record-count-text">Logged every 3 seconds</span>
+                    </div>
+                    <div class="filter-controls">
+                        <label for="filter-start-date">From:</label>
+                        <input type="datetime-local" id="filter-start-date" class="filter-input">
+                        <label for="filter-end-date">To:</label>
+                        <input type="datetime-local" id="filter-end-date" class="filter-input">
+                        <button class="btn btn-sm btn-filter" onclick="applyDateFilter()">Filter</button>
+                        <button class="btn btn-sm btn-reset" onclick="resetDateFilter()">Reset</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Voltage</th>
+                                <th>Current</th>
+                                <th>Power</th>
+                                <th>Energy (kWh)</th>
+                                <th>Tariff</th>
+                                <th>Rate</th>
+                                <th>Bill</th>
+                                <th>Period</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-records-body">
+                            <tr><td colspan="9" class="empty-state">Awaiting database records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION 2: SIMULATION — LAPTOP ONLY ================= -->
+        <section class="simulation-section" id="sim-section">
+            <div class="sim-banner">
+                <div class="sim-banner-title">
+                    <span class="sim-badge">LAPTOP-ONLY SANDBOX</span>
+                    <h2>TIME-OF-USE SIMULATION & TARIFF DEMONSTRATION</h2>
+                </div>
+                <p class="sim-disclaimer">
+                    Strictly isolated simulation. This section allows testing arbitrary tariff hours and load models without modifying the physical DS3231 RTC, actual meter readings, or real relay hardware.
+                </p>
+            </div>
+
+            <div class="sim-container">
+                <!-- Controls Column -->
+                <div class="card sim-controls-card">
+                    <h3>Simulation Controls</h3>
+                    <div class="control-group">
+                        <label>Simulation State:</label>
+                        <div class="toggle-switch-wrapper">
+                            <input type="checkbox" id="sim-enable-toggle" onchange="updateSimControls()">
+                            <label for="sim-enable-toggle" class="toggle-label"></label>
+                            <span id="sim-state-text" class="state-label">Disabled</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="sim-time-input">Manual Simulated Time:</label>
+                        <input type="time" id="sim-time-input" value="23:00" onchange="setSimTime()">
+                    </div>
+
+                    <div class="quick-presets">
+                        <span class="preset-label">Quick Presets:</span>
+                        <button class="btn btn-sm" onclick="setSimTimePreset(2, 0)">02:00 (Off-Peak)</button>
+                        <button class="btn btn-sm" onclick="setSimTimePreset(11, 0)">11:00 (Normal)</button>
+                        <button class="btn btn-sm" onclick="setSimTimePreset(20, 0)">20:00 (Peak)</button>
+                        <button class="btn btn-sm" onclick="setSimTimePreset(23, 0)">23:00 (Off-Peak)</button>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Simulated Power Input:</label>
+                        <div class="radio-group">
+                            <label><input type="radio" name="sim-power-source" value="live" checked onchange="updateSimControls()"> Use Live Real Meter Power</label>
+                            <label><input type="radio" name="sim-power-source" value="manual" onchange="updateSimControls()"> Manual Load (Watts)</label>
+                        </div>
+                        <input type="number" id="sim-manual-watts" value="100" min="0" max="5000" style="display:none;" onchange="updateSimControls()">
+                    </div>
+
+                    <div class="control-group btn-group">
+                        <button class="btn btn-danger" onclick="resetSimulation()">Reset Simulation Counters</button>
+                    </div>
+                </div>
+
+                <!-- Simulation Output Metrics Column -->
+                <div class="grid grid-sim-metrics">
+                    <div class="card sim-metric-card">
+                        <div class="card-label">Simulated Time</div>
+                        <div class="card-value"><span id="sim-clock-display">23:00:00</span></div>
+                        <div class="card-footer">Manual Fixed Time</div>
+                    </div>
+
+                    <div class="card sim-metric-card">
+                        <div class="card-label">Simulated Tariff</div>
+                        <div class="card-value"><span id="sim-tariff-display" class="badge-sim">OFF-PEAK</span></div>
+                        <div class="card-footer">Rate: ₹<span id="sim-rate-display">4</span>/kWh</div>
+                    </div>
+
+                    <div class="card sim-metric-card">
+                        <div class="card-label">Simulated Power</div>
+                        <div class="card-value"><span id="sim-power-display">0.0</span> <span class="card-unit">W</span></div>
+                        <div class="card-footer" id="sim-power-source-label">Source: Live Meter</div>
+                    </div>
+
+                    <div class="card sim-metric-card highlight-sim-energy">
+                        <div class="card-label">Simulated Energy</div>
+                        <div class="card-value"><span id="sim-energy-display">0.0000</span> <span class="card-unit">kWh</span></div>
+                        <div class="card-footer">Independent Accumulator</div>
+                    </div>
+
+                    <div class="card sim-metric-card highlight-sim-cost">
+                        <div class="card-label">Simulated Cost</div>
+                        <div class="card-value">₹<span id="sim-cost-display">0.00</span></div>
+                        <div class="card-footer">Calculated Tariff Charge</div>
+                    </div>
+
+                    <div class="card sim-metric-card">
+                        <div class="card-label">Sim Tariff Breakdown</div>
+                        <div class="sim-breakdown-details">
+                            <div>Off: <span id="sim-e-off">0.0000</span> kWh</div>
+                            <div>Nor: <span id="sim-e-nor">0.0000</span> kWh</div>
+                            <div>Pk: <span id="sim-e-pk">0.0000</span> kWh</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>Time-of-Use Smart Energy Meter &bull; ESP32 Firmware Verified &bull; Local SQLite Storage &bull; Autonomous Architecture</p>
+    </footer>
+
+    <script src="js/dashboard.js"></script>
+</body>
+</html>

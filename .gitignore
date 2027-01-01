@@ -1,0 +1,54 @@
+# Python & Virtual Environments
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+
+# PlatformIO & Embedded Builds
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Vercel & Deployment Artifacts
+.vercel/
+
+# IDE Configuration
+.vscode/
+*.swp
+*.swo
+
+# Local Databases & Backups
+backend/meter_data.db
+backend/backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.csv
+*.log
+
+# Secrets, API Keys & Environment Files (NEVER commit these!)
+secrets.h
+**/secrets.h
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+service-account*.json
+credentials.json
+
+# Operating System
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
